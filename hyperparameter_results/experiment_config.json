@@ -1,0 +1,217 @@
+{
+  "timestamp": "2025-08-07T00:15:29.023989",
+  "total_experiments": 16,
+  "max_workers": 2,
+  "experiments": [
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64
+      },
+      "experiment_id": "GNN_001",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.0005,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64
+      },
+      "experiment_id": "GNN_002",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.002,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64
+      },
+      "experiment_id": "GNN_003",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 2,
+        "hidden_dim": 64
+      },
+      "experiment_id": "GNN_004",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 4,
+        "hidden_dim": 64
+      },
+      "experiment_id": "GNN_005",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 32
+      },
+      "experiment_id": "GNN_006",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 128
+      },
+      "experiment_id": "GNN_007",
+      "model_type": "GNN"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_001",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.0005,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_002",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.002,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_003",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 2,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_004",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 4,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_005",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 32,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_006",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 128,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_007",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 8,
+        "dropout": 0.1
+      },
+      "experiment_id": "GAT_008",
+      "model_type": "GAT"
+    },
+    {
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.2
+      },
+      "experiment_id": "GAT_009",
+      "model_type": "GAT"
+    }
+  ]
+}

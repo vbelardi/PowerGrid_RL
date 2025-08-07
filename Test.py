@@ -1,13 +1,15 @@
 import torch
 import numpy as np
 from collections import defaultdict
+import argparse
 
 from PowerGridEnv import PowerGridEnv
 from Gnn import GNN
+from Gat import GAT
 from Train import PPOAgent, obs_to_data
 
 
-def evaluate(agent, env, episodes=100, deterministic=True, render=False):
+def evaluate(agent, env, episodes=100, deterministic=True, render=False, model_name=""):
     rewards = []
     steps_per_episode = []
     collapse_count = 0
@@ -16,6 +18,8 @@ def evaluate(agent, env, episodes=100, deterministic=True, render=False):
     # Track removed lines
     all_removed_lines = []
     lines_per_episode = []
+
+    print(f"Evaluating {model_name} model...")
 
     for ep in range(episodes):
         obs, _ = env.reset()
@@ -30,9 +34,7 @@ def evaluate(agent, env, episodes=100, deterministic=True, render=False):
             # Get action based on policy
             if deterministic:
                 # For deterministic evaluation, use the highest probability action
-                data = obs_to_data(
-                    obs, device=agent.device
-                )  # Use the standalone function
+                data = obs_to_data(obs, device=agent.device)
                 with torch.no_grad():
                     logits, _ = agent.model(data)
                     mask = torch.tensor(
@@ -114,6 +116,13 @@ def evaluate(agent, env, episodes=100, deterministic=True, render=False):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description='Test GNN or GAT model')
+    parser.add_argument('--model', choices=['gnn', 'gat', 'both'], default='both',
+                        help='Which model to test (default: both)')
+    parser.add_argument('--episodes', type=int, default=10,
+                        help='Number of episodes to test (default: 10)')
+    args = parser.parse_args()
+
     # Set device
     device = torch.device(
         "mps"
@@ -121,104 +130,109 @@ if __name__ == "__main__":
         else ("cuda" if torch.cuda.is_available() else "cpu")
     )
 
-    # Create environment and agent
+    # Create environment
     env = PowerGridEnv(k=5)
-    print(env.case_name)
-    model = GNN(node_feat_dim=4, edge_feat_dim=5, hidden_dim=64, n_layers=3)
-    model.load_state_dict(torch.load("best_power_grid_model.pt", map_location=device))
-    model.to(device)
-    agent = PPOAgent(model=model, device=device)
+    print(f"Testing on case: {env.case_name}")
 
-    # Set model to evaluation mode
-    agent.model.eval()
+    results = {}
 
-    # Run stochastic evaluation
-    print("\n=== Stochastic Evaluation ===")
-    num_episodes = 10
-    stochastic_results = evaluate(
-        agent, env, episodes=num_episodes, deterministic=False
-    )
+    if args.model in ['gnn', 'both']:
+        try:
+            # Test GNN model
+            print("\n=== Testing GNN Model ===")
+            gnn_model = GNN(node_feat_dim=4, edge_feat_dim=5, hidden_dim=64, n_layers=3)
+            gnn_model.load_state_dict(torch.load("best_power_grid_model.pt", map_location=device))
+            gnn_model.to(device)
+            gnn_agent = PPOAgent(model=gnn_model, device=device)
+            gnn_agent.model.eval()
 
-    num_episodes = 1
-    print("\n=== Deterministic Evaluation ===")
-    deterministic_results = evaluate(
-        agent, env, episodes=num_episodes, deterministic=True
-    )
-
-    # Print summary statistics
-    print("\n=== Evaluation Results ===")
-
-    print("Stochastic Policy:")
-    mean_reward = np.mean(stochastic_results["rewards"])
-    std_reward = np.std(stochastic_results["rewards"])
-    mean_steps = np.mean(stochastic_results["steps_per_episode"])
-    print(f"- Mean Reward: {mean_reward:.2f}, Std: {std_reward:.2f}")
-    print(f"- Mean Steps per Episode: {mean_steps:.2f}")
-    print(f"- Collapse Success Rate: {stochastic_results['success_rate']:.2%}")
-    print(f"- Mean Bus Violation Ratio: {stochastic_results['mean_bus_violation']:.4f}")
-    print(
-        f"- Mean Line Violation Ratio: {stochastic_results['mean_line_violation']:.4f}"
-    )
-
-    # Print removed lines for stochastic policy
-    print("\n- Unique Lines Removed (Stochastic):")
-    for line_id in stochastic_results["unique_lines"]:
-        print(f"  Line {line_id}")
-
-    print("\n- Line Removal Frequency (Stochastic):")
-    for line_id, count in stochastic_results["line_frequencies"]:
-        print(
-            f"  Line {line_id}: {count} times ({count / sum(stochastic_results['steps_per_episode']) * 100:.2f}%)"
-        )
-
-    print("\nDeterministic Policy:")
-    mean_reward = np.mean(deterministic_results["rewards"])
-    std_reward = np.std(deterministic_results["rewards"])
-    mean_steps = np.mean(deterministic_results["steps_per_episode"])
-    print(f"- Mean Reward: {mean_reward:.2f}, Std: {std_reward:.2f}")
-    print(f"- Mean Steps per Episode: {mean_steps:.2f}")
-    print(f"- Collapse Success Rate: {deterministic_results['success_rate']:.2%}")
-    print(
-        f"- Mean Bus Violation Ratio: {deterministic_results['mean_bus_violation']:.4f}"
-    )
-    print(
-        f"- Mean Line Violation Ratio: {deterministic_results['mean_line_violation']:.4f}"
-    )
-
-    # Print removed lines for deterministic policy
-    print("\n- Unique Lines Removed (Deterministic):")
-    for line_id in deterministic_results["unique_lines"]:
-        print(f"  Line {line_id}")
-
-    print("\n- Line Removal Frequency (Deterministic):")
-    for line_id, count in deterministic_results["line_frequencies"]:
-        print(
-            f"  Line {line_id}: {count} times ({count / sum(deterministic_results['steps_per_episode']) * 100:.2f}%)"
-        )
-
-    # Save line removal data to files
-    with open("stochastic_line_removals.txt", "w") as f:
-        f.write("Unique lines removed by stochastic policy:\n")
-        for line_id in stochastic_results["unique_lines"]:
-            f.write(f"Line {line_id}\n")
-
-        f.write("\nLine removal frequencies:\n")
-        for line_id, count in stochastic_results["line_frequencies"]:
-            f.write(
-                f"Line {line_id}: {count} times ({count / sum(stochastic_results['steps_per_episode']) * 100:.2f}%)\n"
+            # Run stochastic evaluation
+            print("\n--- GNN Stochastic Evaluation ---")
+            gnn_stochastic = evaluate(
+                gnn_agent, env, episodes=args.episodes, deterministic=False, model_name="GNN"
             )
 
-    with open("deterministic_line_removals.txt", "w") as f:
-        f.write("Unique lines removed by deterministic policy:\n")
-        for line_id in deterministic_results["unique_lines"]:
-            f.write(f"Line {line_id}\n")
-
-        f.write("\nLine removal frequencies:\n")
-        for line_id, count in deterministic_results["line_frequencies"]:
-            f.write(
-                f"Line {line_id}: {count} times ({count / sum(deterministic_results['steps_per_episode']) * 100:.2f}%)\n"
+            print("\n--- GNN Deterministic Evaluation ---")
+            gnn_deterministic = evaluate(
+                gnn_agent, env, episodes=1, deterministic=True, model_name="GNN"
             )
 
-    print(
-        "\nLine removal data saved to stochastic_line_removals.txt and deterministic_line_removals.txt"
-    )
+            results['gnn'] = {
+                'stochastic': gnn_stochastic,
+                'deterministic': gnn_deterministic
+            }
+
+        except FileNotFoundError:
+            print("GNN model file not found. Please train the GNN model first.")
+
+    if args.model in ['gat', 'both']:
+        try:
+            # Test GAT model
+            print("\n=== Testing GAT Model ===")
+            gat_model = GAT(node_feat_dim=4, edge_feat_dim=5, hidden_dim=64, n_layers=3, heads=4, dropout=0.1)
+            gat_model.load_state_dict(torch.load("best_power_grid_gat_model.pt", map_location=device))
+            gat_model.to(device)
+            gat_agent = PPOAgent(model=gat_model, device=device)
+            gat_agent.model.eval()
+
+            # Run stochastic evaluation
+            print("\n--- GAT Stochastic Evaluation ---")
+            gat_stochastic = evaluate(
+                gat_agent, env, episodes=args.episodes, deterministic=False, model_name="GAT"
+            )
+
+            print("\n--- GAT Deterministic Evaluation ---")
+            gat_deterministic = evaluate(
+                gat_agent, env, episodes=1, deterministic=True, model_name="GAT"
+            )
+
+            results['gat'] = {
+                'stochastic': gat_stochastic,
+                'deterministic': gat_deterministic
+            }
+
+        except FileNotFoundError:
+            print("GAT model file not found. Please train the GAT model first.")
+
+    # Print comparison results
+    print("\n" + "="*80)
+    print("EVALUATION RESULTS COMPARISON")
+    print("="*80)
+
+    for model_name, model_results in results.items():
+        print(f"\n{model_name.upper()} Model Results:")
+        
+        stoch = model_results['stochastic']
+        deter = model_results['deterministic']
+        
+        print("Stochastic Policy:")
+        mean_reward = np.mean(stoch["rewards"])
+        std_reward = np.std(stoch["rewards"])
+        mean_steps = np.mean(stoch["steps_per_episode"])
+        print(f"- Mean Reward: {mean_reward:.2f}, Std: {std_reward:.2f}")
+        print(f"- Mean Steps per Episode: {mean_steps:.2f}")
+        print(f"- Collapse Success Rate: {stoch['success_rate']:.2%}")
+        print(f"- Mean Bus Violation Ratio: {stoch['mean_bus_violation']:.4f}")
+        print(f"- Mean Line Violation Ratio: {stoch['mean_line_violation']:.4f}")
+
+        print("\nDeterministic Policy:")
+        mean_reward = np.mean(deter["rewards"])
+        print(f"- Reward: {mean_reward:.2f}")
+        print(f"- Steps: {np.mean(deter['steps_per_episode']):.1f}")
+        print(f"- Collapse Success Rate: {deter['success_rate']:.2%}")
+
+        # Save model-specific results
+        with open(f"{model_name}_test_results.txt", "w") as f:
+            f.write(f"{model_name.upper()} Model Test Results\n")
+            f.write("="*50 + "\n\n")
+            
+            f.write("Stochastic Policy Results:\n")
+            f.write(f"Mean Reward: {np.mean(stoch['rewards']):.2f}\n")
+            f.write(f"Success Rate: {stoch['success_rate']:.2%}\n")
+            f.write(f"Unique Lines Used: {len(stoch['unique_lines'])}\n\n")
+            
+            f.write("Top Line Selections:\n")
+            for line_id, count in stoch["line_frequencies"][:10]:
+                f.write(f"Line {line_id}: {count} times\n")
+
+    print(f"\nDetailed results saved to individual model files.")

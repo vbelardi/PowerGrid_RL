@@ -1,0 +1,89 @@
+================================================================================
+HYPERPARAMETER SEARCH ANALYSIS REPORT
+================================================================================
+Total experiments: 21
+
+TOP 5 EXPERIMENTS:
+--------------------------------------------------
+1. Experiment 020
+   Max Avg Reward: 84.022
+   Final Avg Reward: 23.925
+   Hyperparams: {'lr': 0.0005, 'gamma': 0.995, 'lam': 0.95, 'clip_eps': 0.2, 'n_layers': 3, 'hidden_dim': 32}
+   Training time: 1609.3s
+
+2. Experiment 007
+   Max Avg Reward: 80.920
+   Final Avg Reward: 17.340
+   Hyperparams: {'lr': 0.001, 'gamma': 0.99, 'lam': 0.98, 'clip_eps': 0.2, 'n_layers': 3, 'hidden_dim': 64}
+   Training time: 1482.2s
+
+3. Experiment 001
+   Max Avg Reward: 78.620
+   Final Avg Reward: 53.911
+   Hyperparams: {'lr': 0.001, 'gamma': 0.99, 'lam': 0.95, 'clip_eps': 0.2, 'n_layers': 3, 'hidden_dim': 64}
+   Training time: 1837.6s
+
+4. Experiment 002
+   Max Avg Reward: 76.620
+   Final Avg Reward: 48.220
+   Hyperparams: {'lr': 0.0005, 'gamma': 0.99, 'lam': 0.95, 'clip_eps': 0.2, 'n_layers': 3, 'hidden_dim': 64}
+   Training time: 1718.5s
+
+5. Experiment 019
+   Max Avg Reward: 76.027
+   Final Avg Reward: 46.821
+   Hyperparams: {'lr': 0.001, 'gamma': 0.95, 'lam': 0.95, 'clip_eps': 0.3, 'n_layers': 3, 'hidden_dim': 32}
+   Training time: 1561.0s
+
+WORST 3 EXPERIMENTS:
+--------------------------------------------------
+1. Experiment 013
+   Max Avg Reward: 56.100
+   Hyperparams: {'lr': 0.001, 'gamma': 0.99, 'lam': 0.95, 'clip_eps': 0.2, 'n_layers': 3, 'hidden_dim': 128}
+
+2. Experiment 010
+   Max Avg Reward: 54.458
+   Hyperparams: {'lr': 0.001, 'gamma': 0.99, 'lam': 0.95, 'clip_eps': 0.2, 'n_layers': 2, 'hidden_dim': 64}
+
+3. Experiment 015
+   Max Avg Reward: 52.826
+   Hyperparams: {'lr': 0.0005, 'gamma': 0.95, 'lam': 0.98, 'clip_eps': 0.1, 'n_layers': 4, 'hidden_dim': 128}
+
+OVERALL STATISTICS:
+--------------------------------------------------
+Max reward - Mean: 69.287, Std: 8.131
+Max reward - Best: 84.022, Worst: 52.826
+Final reward - Mean: 43.391, Std: 12.886
+Training time - Mean: 1580.0s, Total: 33180.9s
+
+HYPERPARAMETER INSIGHTS:
+--------------------------------------------------
+LR:
+  0.002: 70.883 (n=4)
+  0.0005: 70.375 (n=5)
+  0.001: 68.301 (n=12)
+
+GAMMA:
+  0.995: 76.221 (n=2)
+  0.95: 69.270 (n=7)
+  0.99: 68.140 (n=12)
+
+LAM:
+  0.9: 70.507 (n=4)
+  0.98: 69.929 (n=4)
+  0.95: 68.713 (n=13)
+
+CLIP_EPS:
+  0.3: 71.402 (n=5)
+  0.2: 70.043 (n=13)
+  0.1: 62.483 (n=3)
+
+N_LAYERS:
+  3: 71.168 (n=15)
+  4: 65.155 (n=4)
+  2: 63.439 (n=2)
+
+HIDDEN_DIM:
+  32: 72.511 (n=7)
+  64: 69.542 (n=11)
+  128: 60.826 (n=3)

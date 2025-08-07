@@ -5,7 +5,7 @@ import pandapower.networks as pn
 from gymnasium import spaces
 import functools
 
-CASE_LIST = ["case14", "case30", "case39", "case57", "case300"]
+CASE_LIST = ["case5", "case9", "case14", "case24_ieee_rts", "case89pegase", "case118", "case145"]
 
 class PowerGridEnv(gym.Env):
     metadata = {"render_modes": ["human"]}
@@ -18,7 +18,7 @@ class PowerGridEnv(gym.Env):
         vmax=1.05,
         max_loading=1.0,
         negative_reward=-10.0,
-        collapse_reward=50.0,
+        collapse_reward=100.0,
     ):
         super().__init__()
         self.case_list = case_list
@@ -246,7 +246,7 @@ class PowerGridEnv(gym.Env):
             reward = self.collapse_reward
         elif np.isnan(self.net.res_bus.vm_pu.values).any():
             # Island formation
-            reward = self.collapse_reward / 2
+            reward = self.collapse_reward / 5
             collapsed = True
         else:
             # Weighted sum of violations with spread factor

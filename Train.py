@@ -241,6 +241,7 @@ if __name__ == "__main__":
     avg_rewards = []
     step_losses = []
     step_entropies = []
+    max_avg_reward = 0
 
     print(f"Starting training on device: {device}")
 
@@ -295,6 +296,14 @@ if __name__ == "__main__":
             # Store metrics for plotting
             step_losses.append(metrics['loss'])
             step_entropies.append(metrics['entropy'])
+            print(
+                f"Steps: {total_steps}, Avg Reward: {avg_rewards[-1]:.2f}, Loss: {metrics['loss']:.4f}"
+            )
+            if avg_rewards[-1] > max_avg_reward:
+                max_avg_reward = avg_rewards[-1]
+                #print(f"New best average reward: {max_avg_reward:.2f}")
+                #torch.save(model.state_dict(), "best_power_grid_model.pt")
+            torch.save(model.state_dict(), "final_power_grid_model.pt")
             
 
     # Save final model

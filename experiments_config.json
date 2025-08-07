@@ -1,0 +1,104 @@
+{
+  "description": "Configuration d'expériences personnalisées pour l'entraînement GNN et GAT",
+  "experiments": [
+    {
+      "name": "gnn_baseline",
+      "model_type": "GNN",
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64
+      },
+      "max_steps": 20000
+    },
+    {
+      "name": "gat_baseline",
+      "model_type": "GAT",
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "max_steps": 20000
+    },
+    {
+      "name": "gnn_high_lr",
+      "model_type": "GNN",
+      "hyperparams": {
+        "lr": 0.003,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64
+      },
+      "max_steps": 20000
+    },
+    {
+      "name": "gat_high_attention",
+      "model_type": "GAT",
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 8,
+        "dropout": 0.0
+      },
+      "max_steps": 20000
+    },
+    {
+      "name": "gnn_large_network",
+      "model_type": "GNN",
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 4,
+        "hidden_dim": 128
+      },
+      "max_steps": 25000
+    },
+    {
+      "name": "gat_large_network",
+      "model_type": "GAT",
+      "hyperparams": {
+        "lr": 0.001,
+        "gamma": 0.99,
+        "lam": 0.95,
+        "clip_eps": 0.2,
+        "n_layers": 4,
+        "hidden_dim": 128,
+        "heads": 4,
+        "dropout": 0.1
+      },
+      "max_steps": 25000
+    },
+    {
+      "name": "gat_regularized",
+      "model_type": "GAT",
+      "hyperparams": {
+        "lr": 0.0005,
+        "gamma": 0.995,
+        "lam": 0.98,
+        "clip_eps": 0.1,
+        "n_layers": 3,
+        "hidden_dim": 64,
+        "heads": 4,
+        "dropout": 0.2
+      },
+      "max_steps": 20000
+    }
+  ]
+}
