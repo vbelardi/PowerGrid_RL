@@ -48,7 +48,7 @@ class ExperimentRunner:
     
     def run_single_experiment(self, experiment_args, gpu_id=None):
         """Run a single experiment in a subprocess."""
-        hyperparams, experiment_id, max_steps, model_type = experiment_args
+        hyperparams, experiment_id, max_steps, model_type, agent_type = experiment_args
         
         # Create temporary script for this experiment
         script_content = f'''
@@ -69,9 +69,10 @@ if __name__ == "__main__":
     experiment_id = "{experiment_id}"
     max_steps = {max_steps}
     model_type = "{model_type}"
+    agent_type = "{agent_type}"
     
     try:
-        result = train_model(hyperparams, experiment_id, max_steps, model_type)
+        result = train_model(hyperparams, experiment_id, max_steps, model_type, agent_type)
         print(f"EXPERIMENT_COMPLETED: {{experiment_id}}")
     except Exception as e:
         print(f"EXPERIMENT_FAILED: {{experiment_id}} - {{str(e)}}")
@@ -79,7 +80,7 @@ if __name__ == "__main__":
 '''
         
         # Write temporary script
-        script_path = f"temp_experiment_{experiment_id}.py"
+        script_path = f"temp_scripts/{experiment_id}.py"
         with open(script_path, 'w') as f:
             f.write(script_content)
         
@@ -248,7 +249,7 @@ def test_vulnerability_search_all_models():
         from PowerGridEnv import PowerGridEnv
         from Gnn import GNN
         from Gat import GAT
-        from Train import obs_to_data
+        from Train_GNN_PPO import obs_to_data
         import json
         from collections import defaultdict
     except ImportError as e:
@@ -562,7 +563,7 @@ def test_vulnerability_search_all_models():
     print(f"{'='*80}")
 
 
-def load_experiment_config():
+def load_experiment_config_PPO():
     """Load experiment configuration."""
     
     # Define hyperparameter grids directly
@@ -672,11 +673,129 @@ def load_experiment_config():
     
     for i, hyperparams in enumerate(gnn_combinations):
         experiment_id = f"GNN_{i+1:03d}"
-        all_experiments.append((hyperparams, experiment_id, 12000, 'GNN'))
+        all_experiments.append((hyperparams, experiment_id, 12000, 'GNN', 'PPO'))
     
     for i, hyperparams in enumerate(gat_combinations):
         experiment_id = f"GAT_{i+1:03d}"
-        all_experiments.append((hyperparams, experiment_id, 12000, 'GAT'))
+        all_experiments.append((hyperparams, experiment_id, 12000, 'GAT', 'PPO'))
+    
+    return all_experiments
+
+def load_experiment_config_SAC():
+    """Load experiment configuration."""
+    
+    # Define hyperparameter grids directly
+    hyperparameter_grid = {
+        'lr': [5e-4, 1e-3, 2e-3],
+        'gamma': [0.9, 0.95, 0.99, 0.997], 
+        'tau': [0.005, 0.01, 0.02],    
+        'alpha': [0.1, 0.2, 0.3],     
+        'n_layers': [2, 3, 4],
+        'hidden_dim': [32, 64, 128]
+    }
+    
+    # GAT-specific hyperparameters
+    gat_hyperparameter_grid = {
+        'heads': [4, 8, 16],
+        'dropout': [0.1, 0.2]
+    }
+    
+    gnn_combinations = []
+    gat_combinations = []
+    
+    baseline_params = {
+        'lr': 1e-3,
+        'gamma': 0.99,
+        'tau': 0.01,
+        'alpha': 0.2,
+        'n_layers': 3,
+        'hidden_dim': 64
+    }
+    
+    # Add baseline
+    gnn_combinations.append(baseline_params)
+    
+    gat_baseline_params = baseline_params.copy()
+    gat_baseline_params.update({'heads': 4, 'dropout': 0.1})
+    gat_combinations.append(gat_baseline_params)
+    
+    # Vary learning rate
+    for lr in hyperparameter_grid['lr']:
+        if lr != baseline_params['lr']:
+            params = baseline_params.copy()
+            params['lr'] = lr
+            gnn_combinations.append(params)
+            
+            gat_params = params.copy()
+            gat_params.update({'heads': 4, 'dropout': 0.1})
+            gat_combinations.append(gat_params)
+    
+    # Vary architecture
+    for n_layers in hyperparameter_grid['n_layers']:
+        if n_layers != baseline_params['n_layers']:
+            params = baseline_params.copy()
+            params['n_layers'] = n_layers
+            gnn_combinations.append(params)
+            
+            gat_params = params.copy()
+            gat_params.update({'heads': 4, 'dropout': 0.1})
+            gat_combinations.append(gat_params)
+    
+    for hidden_dim in hyperparameter_grid['hidden_dim']:
+        if hidden_dim != baseline_params['hidden_dim']:
+            params = baseline_params.copy()
+            params['hidden_dim'] = hidden_dim
+            gnn_combinations.append(params)
+            
+            gat_params = params.copy()
+            gat_params.update({'heads': 4, 'dropout': 0.1})
+            gat_combinations.append(gat_params)
+    
+    # Vary gamma
+    for gamma in hyperparameter_grid['gamma']:
+        if gamma != baseline_params['gamma']:
+            params = baseline_params.copy()
+            params['gamma'] = gamma
+            gnn_combinations.append(params)
+            
+            gat_params = params.copy()
+            gat_params.update({'heads': 4, 'dropout': 0.1})
+            gat_combinations.append(gat_params)
+    
+    # Vary lam
+    for lam in hyperparameter_grid['lam']:
+        if lam != baseline_params['lam']:
+            params = baseline_params.copy()
+            params['lam'] = lam
+            gnn_combinations.append(params)
+            
+            gat_params = params.copy()
+            gat_params.update({'heads': 4, 'dropout': 0.1})
+            gat_combinations.append(gat_params)
+    
+    # GAT-specific variations
+    for heads in gat_hyperparameter_grid['heads']:
+        if heads != 4:
+            params = baseline_params.copy()
+            params.update({'heads': heads, 'dropout': 0.1})
+            gat_combinations.append(params)
+    
+    for dropout in gat_hyperparameter_grid['dropout']:
+        if dropout != 0.1:
+            params = baseline_params.copy()
+            params.update({'heads': 4, 'dropout': dropout})
+            gat_combinations.append(params)
+    
+    # Prepare experiment list
+    all_experiments = []
+    
+    for i, hyperparams in enumerate(gnn_combinations):
+        experiment_id = f"GNN_{i+1:03d}"
+        all_experiments.append((hyperparams, experiment_id, 50000, 'GNN', 'SAC'))
+    
+    for i, hyperparams in enumerate(gat_combinations):
+        experiment_id = f"GAT_{i+1:03d}"
+        all_experiments.append((hyperparams, experiment_id, 50000, 'GAT', 'SAC'))
     
     return all_experiments
 
@@ -689,6 +808,9 @@ def main():
                        help='GPU memory fraction per process (default: 0.25)')
     parser.add_argument('--skip-vulnerability-search', action='store_true',
                        help='Skip automatic vulnerability search after training')
+    parser.add_argument('--model-type', type=str, choices=['PPO', 'SAC'], default='PPO',
+                       help='Type of model to train (default: PPO)')
+    
     
     args = parser.parse_args()
     
@@ -705,11 +827,11 @@ def main():
         gpu_available = False
     
     # Create results directory
-    os.makedirs("hyperparameter_results", exist_ok=True)
+    # os.makedirs("hyperparameter_results", exist_ok=True)
     
     # Load experiments
     print("Loading experiment configurations...")
-    experiments = load_experiment_config()
+    experiments = load_experiment_config_PPO() if args.model_type == 'PPO' else load_experiment_config_SAC()
     print(f"Loaded {len(experiments)} experiments")
     
     # Create and run experiment runner

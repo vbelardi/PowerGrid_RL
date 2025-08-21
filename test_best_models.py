@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from Gnn import GNN
 from Gat import GAT
 from PowerGridEnv import PowerGridEnv
-from Train import obs_to_data, PPOAgent
+from Train_GNN_PPO import obs_to_data, PPOAgent
 
 
 class ModelTester:

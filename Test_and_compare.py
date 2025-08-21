@@ -12,7 +12,7 @@ from tqdm import tqdm
 
 from PowerGridEnv import PowerGridEnv
 from Gnn import GNN
-from Train import obs_to_data
+from Train_GNN_PPO import obs_to_data
 
 class VulnerabilityFinder:
     def __init__(self, case_name, k=3, vmin=0.95, vmax=1.05, max_loading=1.0):

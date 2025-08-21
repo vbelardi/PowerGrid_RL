@@ -11,7 +11,7 @@ import pandapower.networks as pn
 from PowerGridEnv import PowerGridEnv
 from Gnn import GNN
 from Gat import GAT
-from Train import obs_to_data
+from Train_GNN_PPO import obs_to_data
 
 
 class VulnerabilityFinder:

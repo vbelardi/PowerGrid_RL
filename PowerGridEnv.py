@@ -5,7 +5,7 @@ import pandapower.networks as pn
 from gymnasium import spaces
 import functools
 
-CASE_LIST = ["case5", "case9", "case14", "case24_ieee_rts", "case89pegase", "case118", "case145"]
+CASE_LIST = ["case5", "case9", "case14", "case14", "case24_ieee_rts", "case89pegase", "case118", "case145"]
 
 class PowerGridEnv(gym.Env):
     metadata = {"render_modes": ["human"]}
@@ -18,7 +18,7 @@ class PowerGridEnv(gym.Env):
         vmax=1.05,
         max_loading=1.0,
         negative_reward=-10.0,
-        collapse_reward=100.0,
+        collapse_reward=50.0,
     ):
         super().__init__()
         self.case_list = case_list
@@ -116,10 +116,10 @@ class PowerGridEnv(gym.Env):
 
     def _get_bus_features(self):
         bf = np.zeros((len(self.net.bus), 4), dtype=np.float32)
-        bf[:, 0] = self.net.res_bus.vm_pu.values
-        bf[:, 1] = self.net.res_bus.va_degree.values
-        bf[:, 2] = self.net.res_bus.p_mw.values
-        bf[:, 3] = self.net.res_bus.q_mvar.values
+        bf[:, 0] = np.nan_to_num(self.net.res_bus.vm_pu.values, nan=0.0)
+        bf[:, 1] = np.nan_to_num(self.net.res_bus.va_degree.values, nan=0.0)
+        bf[:, 2] = np.nan_to_num(self.net.res_bus.p_mw.values, nan=0.0)
+        bf[:, 3] = np.nan_to_num(self.net.res_bus.q_mvar.values)
         return bf
 
     def _get_line_features(self):
@@ -130,7 +130,7 @@ class PowerGridEnv(gym.Env):
             lf[i, 1] = line.r_ohm_per_km
             lf[i, 2] = line.x_ohm_per_km
             lf[i, 3] = self.max_loading
-            lf[i, 4] = self.net.res_line.loc[lid, "loading_percent"]
+            lf[i, 4] = np.nan_to_num(self.net.res_line.loc[lid, "loading_percent"])
         return lf
 
     def _get_gen_features(self):
@@ -140,13 +140,13 @@ class PowerGridEnv(gym.Env):
         # gens
         for gid in self.net.gen.index:
             gen = self.net.gen.loc[gid]
-            gf[idx, 0] = gen.p_mw
-            gf[idx, 1] = gen.vm_pu
+            gf[idx, 0] = np.nan_to_num(gen.p_mw)
+            gf[idx, 1] = np.nan_to_num(gen.vm_pu)
             idx += 1
         for egid in self.net.ext_grid.index:
             eg = self.net.ext_grid.loc[egid]
-            gf[idx, 0] = self.net.res_ext_grid.p_mw.loc[egid]
-            gf[idx, 1] = eg.vm_pu
+            gf[idx, 0] = np.nan_to_num(self.net.res_ext_grid.p_mw.loc[egid])
+            gf[idx, 1] = np.nan_to_num(eg.vm_pu)
             idx += 1
         return gf
 
@@ -246,7 +246,7 @@ class PowerGridEnv(gym.Env):
             reward = self.collapse_reward
         elif np.isnan(self.net.res_bus.vm_pu.values).any():
             # Island formation
-            reward = self.collapse_reward / 5
+            reward = self.collapse_reward / 2
             collapsed = True
         else:
             # Weighted sum of violations with spread factor

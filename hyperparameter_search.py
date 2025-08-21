@@ -17,6 +17,7 @@ import threading
 from Gnn import GNN
 from Gat import GAT
 from PowerGridEnv import PowerGridEnv
+from Agents import PPOAgent, DiscreteSACAgent, ReplayBuffer
 
 
 def obs_to_data(obs, device=torch.device("cpu")):
@@ -30,7 +31,7 @@ def obs_to_data(obs, device=torch.device("cpu")):
     return Data(x=x, edge_index=edge_index, edge_attr=edge_attr, batch=batch)
 
 
-def plot_learning_curves(steps, rewards, losses=None, entropies=None, experiment_name="experiment"):
+def plot_learning_curves_PPO(steps, rewards, losses=None, entropies=None, experiment_name="experiment"):
     """Plot and save learning curves."""
     os.makedirs("hyperparameter_results/plots", exist_ok=True)
     
@@ -64,168 +65,40 @@ def plot_learning_curves(steps, rewards, losses=None, entropies=None, experiment
     plt.close()
 
 
-class PPOAgent:
-    def __init__(
-        self,
-        model,
-        lr=3e-4,
-        gamma=0.99,
-        lam=0.95,
-        clip_eps=0.2,
-        c1=0.5,
-        c2=0.05,
-        device=None,
-    ):
-        self.model = model
-        self.gamma = gamma
-        self.lam = lam
-        self.clip_eps = clip_eps
-        self.c1 = c1
-        self.c2 = c2
-        self.device = device or torch.device("cpu")
-        self.optimizer = optim.Adam(self.model.parameters(), lr=lr)
-        self.model.to(self.device)
-
-    def select_action(self, obs):
-        data = obs_to_data(obs, device=self.device)
-        with torch.no_grad():  # No need to track gradients during inference
-            logits, value = self.model(data)
-
-            mask = torch.tensor(
-                obs["action_mask"], dtype=torch.bool, device=self.device
-            )
-            # Mask invalid actions
-            masked_logits = logits.masked_fill(~mask, -1e8)
-            dist = Categorical(logits=masked_logits)
-            action = dist.sample()
-            log_prob = dist.log_prob(action)
-            entropy = dist.entropy()
-
-        return action.item(), log_prob, entropy, value
-
-    def compute_gae(self, rewards, values, dones, last_value):
-        if torch.is_tensor(values):
-            values = values.squeeze().tolist()
-        if torch.is_tensor(last_value):
-            last_value = last_value.item()
-
-        returns = []
-        gae = 0
-        next_val = last_value
-
-        for i in reversed(range(len(rewards))):
-            delta = rewards[i] + self.gamma * next_val * (1 - dones[i]) - values[i]
-            gae = delta + self.gamma * self.lam * (1 - dones[i]) * gae
-            ret = gae + values[i]
-            returns.insert(0, ret)
-            next_val = values[i]
-        return torch.tensor(returns, dtype=torch.float32, device=self.device)
-
-    def update(self, trajectories, epochs=4, batch_size=32):
-        # trajectories: list of dicts with keys: obs, action, logp, value, reward, done
-        obs_list = [t["obs"] for t in trajectories]
-        actions = torch.tensor(
-            [t["action"] for t in trajectories], dtype=torch.long, device=self.device
-        )
-        old_logps = torch.stack([t["logp"] for t in trajectories]).detach()
-        values = torch.stack([t["value"] for t in trajectories]).detach()
-        rewards = [t["reward"] for t in trajectories]
-        dones = [t["done"] for t in trajectories]
-
-        # Compute last value for bootstrapping
-        with torch.no_grad():
-            last_data = obs_to_data(trajectories[-1]["obs"], device=self.device)
-            _, last_value = self.model(last_data)
-            last_value = last_value.detach()
-
-        # Compute returns using GAE
-        returns = self.compute_gae(rewards, values, dones, last_value)
-        advantages = returns - values.squeeze(-1)  # Ensure dimensions match
-
-        data_list = [obs_to_data(o, device=self.device) for o in obs_list]
-
-        mask_list = [
-            torch.tensor(o["action_mask"], dtype=torch.bool, device=self.device)
-            for o in obs_list
-        ]
-
-        dataset = list(
-            zip(data_list, actions, old_logps, returns, advantages, mask_list)
-        )
-
-        total_loss = 0
-        total_policy_loss = 0
-        total_value_loss = 0
-        total_entropy = 0
-        update_count = 0
-
-        for _ in range(epochs):
-            indices = torch.randperm(len(dataset))
-
-            for start_idx in range(0, len(dataset), batch_size):
-                mb_indices = indices[start_idx : start_idx + batch_size]
-                mb_data = [data_list[i] for i in mb_indices]
-                mb_actions = actions[mb_indices]
-                mb_old_logps = old_logps[mb_indices]
-                mb_returns = returns[mb_indices]
-                mb_advantages = advantages[mb_indices]
-                mb_masks = [mask_list[i] for i in mb_indices]
-
-                logits_list = []
-                values_pred = []
-                log_probs = []
-                entropies = []
-
-                for i, data in enumerate(mb_data):
-                    logits, value = self.model(data)
-
-                    masked_logits = logits.masked_fill(~mb_masks[i], -1e8)
-                    dist = Categorical(logits=masked_logits)
-
-                    log_prob = dist.log_prob(mb_actions[i])
-                    entropy = dist.entropy()
-
-                    logits_list.append(logits)
-                    values_pred.append(value.squeeze(0))
-                    log_probs.append(log_prob)
-                    entropies.append(entropy)
-
-                # Stack tensors
-                log_probs = torch.stack(log_probs)
-                values_pred = torch.stack(values_pred)
-                entropies = torch.stack(entropies)
-
-                # Compute PPO policy loss
-                ratio = torch.exp(log_probs - mb_old_logps)
-                surr1 = ratio * mb_advantages
-                surr2 = (
-                    torch.clamp(ratio, 1 - self.clip_eps, 1 + self.clip_eps)
-                    * mb_advantages
-                )
-                policy_loss = -torch.min(surr1, surr2).mean()
-                value_loss = self.c1 * ((mb_returns - values_pred) ** 2).mean()
-                entropy_bonus = -self.c2 * entropies.mean()
-
-                loss = policy_loss + value_loss + entropy_bonus
-
-                # Update model
-                self.optimizer.zero_grad()
-                loss.backward()
-                self.optimizer.step()
-
-                # Update metrics
-                total_loss += loss.item()
-                total_policy_loss += policy_loss.item()
-                total_value_loss += value_loss.item()
-                total_entropy += entropies.mean().item()
-                update_count += 1
-
-        return {
-            "loss": total_loss / update_count,
-            "policy_loss": total_policy_loss / update_count,
-            "value_loss": total_value_loss / update_count,
-            "entropy": total_entropy / update_count,
-        }
+def plot_learning_curves_SAC(steps, rewards, actor_losses=None, critic1_losses=None, critic2_losses=None, entropies=None, experiment_name="experiment"):
+    """Plot and save learning curves."""
+    os.makedirs("hyperparameter_results_SAC/plots", exist_ok=True)
+    
+    plt.figure(figsize=(12, 8))
+    
+    # Plot rewards
+    plt.subplot(2, 1, 1)
+    plt.plot(steps, rewards, 'b-', label='Average Reward (10 episodes)')
+    plt.xlabel('Training Steps')
+    plt.ylabel('Average Reward')
+    plt.title('Learning Curve - Rewards')
+    plt.grid(True)
+    plt.legend()
+    
+    # Plot loss and entropy if available
+    if actor_losses and critic1_losses and critic2_losses and entropies:
+        # Create x-axis for update steps
+        update_steps = np.linspace(0, steps[-1], len(actor_losses)) if steps else []
+        
+        plt.subplot(2, 1, 2)
+        plt.plot(update_steps, actor_losses, 'r-', label='Loss')
+        plt.plot(update_steps, entropies, 'g-', label='Entropy')
+        plt.plot(update_steps, critic1_losses, 'c-', label='Critic 1 Loss')
+        plt.plot(update_steps, critic2_losses, 'm-', label='Critic 2 Loss')
+        plt.xlabel('Training Steps')
+        plt.ylabel('Value')
+        plt.title('Losses and Entropy')
+        plt.grid(True)
+        plt.legend()
+    
+    plt.tight_layout()
+    plt.savefig(f"hyperparameter_results_SAC/plots/learning_curve_{experiment_name}.png")
+    plt.close()
 
 
 def train_model_wrapper(args):
@@ -238,14 +111,29 @@ def train_model_wrapper(args):
         return None
 
 
-def train_model(hyperparams, experiment_id, max_steps=15000, model_type='GNN'):
+def train_model(hyperparams, experiment_id, max_steps=15000, model_type='GNN', agent_type='PPO'):
     """Train a single model with given hyperparameters."""
     print(f"\n{'='*50}")
-    print(f"Starting experiment {experiment_id} ({model_type})")
+    print(f"Starting experiment {experiment_id} ({model_type}) [{agent_type}]")
     print(f"Hyperparameters: {hyperparams}")
     print(f"{'='*50}")
     
+    if agent_type not in ['PPO', 'SAC']:
+        raise ValueError(f"Unsupported agent type: {agent_type}. Supported types are 'PPO' and 'SAC'.")
+    
+    match agent_type:
+        case 'PPO':
+            results = train_model_PPO(hyperparams, experiment_id, max_steps, model_type)
+        case 'SAC':
+            results = train_model_SAC(hyperparams, experiment_id, max_steps, model_type)
+
+    return results
+
+def train_model_PPO(hyperparams, experiment_id, max_steps=15000, model_type='GNN'):
+    """Train a single model with given hyperparameters using PPO."""
+    
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print('Using device:', device)
     env = PowerGridEnv(k=5)
 
     if model_type == 'GAT':
@@ -389,7 +277,7 @@ def train_model(hyperparams, experiment_id, max_steps=15000, model_type='GNN'):
     
     # Plot learning curves
     experiment_name = f"{model_type}_exp_{experiment_id}"
-    plot_learning_curves(training_steps, avg_rewards, step_losses, step_entropies, experiment_name)
+    plot_learning_curves_PPO(training_steps, avg_rewards, step_losses, step_entropies, experiment_name)
     
     print(f"Experiment {experiment_id} ({model_type}) completed!")
     print(f"Final avg reward: {avg_rewards[-1] if avg_rewards else 0:.2f}")
@@ -400,6 +288,175 @@ def train_model(hyperparams, experiment_id, max_steps=15000, model_type='GNN'):
     
     return results
 
+def train_model_SAC(hyperparams, experiment_id, max_steps=15000, model_type='GNN'):
+    """Train a single model with given hyperparameters."""
+    
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f'Using device: {device}')
+    env = PowerGridEnv(k=5)
+
+    if model_type == 'GAT':
+        model = GAT(
+            node_feat_dim=4, 
+            edge_feat_dim=5, 
+            hidden_dim=hyperparams['hidden_dim'], 
+            n_layers=hyperparams['n_layers'],
+            heads=hyperparams.get('heads', 4),
+            dropout=hyperparams.get('dropout', 0.1)
+        )
+    else:  # GNN
+        model = GNN(
+            node_feat_dim=4, 
+            edge_feat_dim=5, 
+            hidden_dim=hyperparams['hidden_dim'], 
+            n_layers=hyperparams['n_layers']
+        )
+    
+    agent = DiscreteSACAgent(
+        model, 
+        action_dim=env.action_space.n,
+        lr=hyperparams['lr'], 
+        gamma=hyperparams['gamma'], 
+        tau=hyperparams['tau'], 
+        alpha=hyperparams['alpha'],
+        target_entropy= hyperparams.get('target_entropy', None),
+        device=device
+    )
+    # Initialize
+    device = torch.device("cpu" if not torch.cuda.is_available() else "cuda:0")
+    env = PowerGridEnv(k=5)
+    obs_space = env.observation_space
+    action_space = env.action_space
+
+    model = GNN(node_feat_dim=4, edge_feat_dim=5, hidden_dim=64, n_layers=3)
+    agent = DiscreteSACAgent(model, action_dim=action_space.n, device=device)  # Customize this
+
+    replay_buffer = ReplayBuffer(capacity=100_000)
+
+    obs, _ = env.reset()
+    total_steps = 0
+    update_after = 256       # How many steps before starting updates
+    update_every = 64         # Update every 64 env steps
+    updates_per_step = 1      # How many gradient steps per env step
+    batch_size = 256
+    episode_rewards = []
+    current_episode_reward = 0
+    max_avg_reward = -np.inf
+    best_reward = -np.inf
+
+    # Data for plotting
+    training_steps = []
+    avg_rewards = []
+    step_actor_losses = []
+    step_critic1_losses = []
+    step_critic2_losses = [] 
+    step_entropies = []
+
+    print(f"Starting SAC training on {device}")
+    start_time = time.time()
+    for step in range(max_steps):
+        # Sample action from current policy
+        action, logp, entropy, _ = agent.select_action(obs)
+        next_obs, reward, done, _, info = env.step(action)
+
+        # Store transition
+        replay_buffer.push(
+            obs=obs, action=action, reward=reward, next_obs=next_obs, done=done, logp=logp
+        )
+
+        obs = next_obs
+        current_episode_reward += reward
+        total_steps += 1
+
+        if done:
+            episode_rewards.append(current_episode_reward)
+            if current_episode_reward >= best_reward:
+                best_reward = current_episode_reward
+
+            training_steps.append(total_steps)
+            if len(episode_rewards) >= 10:
+                avg_rewards.append(sum(episode_rewards[-10:]) / 10)
+            else:
+                avg_rewards.append(sum(episode_rewards) / len(episode_rewards))
+
+            obs, _ = env.reset()
+            current_episode_reward = 0
+
+        # Update policy and critics
+        if total_steps > update_after and total_steps % update_every == 0:
+            for _ in range(update_every * updates_per_step):
+                batch = replay_buffer.sample(batch_size)
+                metrics = agent.update(batch)  # agent.update handles target computation, backprop, etc.
+                step_actor_losses.append(metrics['actor_loss'])
+                step_critic1_losses.append(metrics['q1_loss'])
+                step_critic2_losses.append(metrics['q2_loss'])
+                step_entropies.append(metrics['entropy'])
+            if avg_rewards[-1] > max_avg_reward:
+                max_avg_reward = avg_rewards[-1]
+                # Save the best model
+                best_model_path = f"hyperparameter_results/models/best_model_{experiment_id}.pt"
+                torch.save(model.state_dict(), best_model_path)
+
+                print(
+                    f"Exp {experiment_id} - Steps: {total_steps}, "
+                    f"Avg Reward: {avg_rewards[-1]:.2f}, "
+                    f"Loss: {metrics['actor_loss']:.4f}, "
+                    f"Best Avg: {max_avg_reward:.2f}"
+                )
+        
+
+    training_time = time.time() - start_time
+    
+    # Create results directory
+    os.makedirs("hyperparameter_results_SAC/models", exist_ok=True)
+    os.makedirs("hyperparameter_results_SAC/data", exist_ok=True)
+    
+    # Save model
+    model_path = f"hyperparameter_results_SAC/models/final_model_{model_type}_exp_{experiment_id}.pt"
+    torch.save(model.state_dict(), model_path)
+    
+    # Save training data
+    results = {
+        'experiment_id': experiment_id,
+        'model_type': model_type,
+        'hyperparams': hyperparams,
+        'training_steps': training_steps,
+        'avg_rewards': avg_rewards,
+        'step_losses': step_actor_losses,
+        'step_critic1_losses': step_critic1_losses,
+        'step_critic2_losses': step_critic2_losses,
+        'step_entropies': step_entropies,
+        'final_avg_reward': avg_rewards[-1] if avg_rewards else 0,
+        'max_avg_reward': max_avg_reward,
+        'best_episode_reward': best_reward,
+        'training_time': training_time,
+        'total_episodes': len(episode_rewards)
+    }
+    
+    # Save results as JSON
+    results_path = f"hyperparameter_results_SAC/data/results_{model_type}_exp_{experiment_id}.json"
+    with open(results_path, 'w') as f:
+        json.dump(results, f, indent=2)
+    
+    # Plot learning curves
+    experiment_name = f"{model_type}_exp_{experiment_id}"
+    plot_learning_curves_SAC(
+        training_steps, avg_rewards, 
+        actor_losses=step_actor_losses, 
+        critic1_losses=step_critic1_losses, 
+        critic2_losses=step_critic2_losses, 
+        entropies=step_entropies, 
+        experiment_name=experiment_name
+    )
+    
+    print(f"Experiment {experiment_id} ({model_type}) completed!")
+    print(f"Final avg reward: {avg_rewards[-1] if avg_rewards else 0:.2f}")
+    print(f"Max avg reward: {max_avg_reward:.2f}")
+    print(f"Training time: {training_time:.1f}s")
+    print(f"Model saved to: {model_path}")
+    print(f"Results saved to: {results_path}")
+    
+    return results
 
 def run_hyperparameter_search(num_parallel=4):
     """Run hyperparameter search with different combinations for both GNN and GAT."""

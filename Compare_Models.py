@@ -8,7 +8,7 @@ from collections import defaultdict
 from PowerGridEnv import PowerGridEnv
 from Gnn import GNN
 from Gat import GAT
-from Train import obs_to_data, PPOAgent
+from Train_GNN_PPO import obs_to_data, PPOAgent
 
 
 def evaluate_model(model, env, episodes=50, deterministic=True, model_name=""):

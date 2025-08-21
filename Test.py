@@ -6,7 +6,7 @@ import argparse
 from PowerGridEnv import PowerGridEnv
 from Gnn import GNN
 from Gat import GAT
-from Train import PPOAgent, obs_to_data
+from Train_GNN_PPO import PPOAgent, obs_to_data
 
 
 def evaluate(agent, env, episodes=100, deterministic=True, render=False, model_name=""):
