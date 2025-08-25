@@ -80,6 +80,7 @@ if __name__ == "__main__":
 '''
         
         # Write temporary script
+        os.makedirs("temp_scripts", exist_ok=True)
         script_path = f"temp_scripts/{experiment_id}.py"
         with open(script_path, 'w') as f:
             f.write(script_content)
